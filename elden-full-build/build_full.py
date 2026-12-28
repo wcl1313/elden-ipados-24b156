@@ -68,6 +68,12 @@ def collect_logs():
     tr = tree_dir()
     if tr and (tr / 'build').exists():
         # collect build reports and non-huge logs
+        for plog in (tr.parent / 'logs').glob('*.log') if (tr.parent / 'logs').exists() else []:
+            try:
+                if plog.stat().st_size < 5*1024*1024:
+                    shutil.copy2(plog, logs / f'treelog-{plog.name}')
+            except Exception:
+                pass
         for p in tr.rglob('build-report.json'):
             try:
                 shutil.copy2(p, logs / f'build-report-{p.parent.name}.json')
@@ -394,13 +400,15 @@ def run_prelink():
         ctx_p.args.command = 'prelink'
         import time
         s0 = time.time()
+        _err_msg = 'OK'
         try:
-            import io, contextlib
             _km_pre.prelink(ctx_p)
             rc = 0
-        except BaseException as e:
+        except BaseException as _ex:
             rc = 1
-            print('prelink exception:', e, flush=True)
+            _err_msg = str(_ex)
+            print('prelink exception:', _ex, flush=True)
+        e = _err_msg
         save('prelink-55kext.log', f'rc={rc} elapsed={time.time()-s0:.1f}s (in-process kernel.prelink)\nSee kernel/prelink.log via collect_logs or below.\n' + str(e if rc else 'OK'))
         save('prelink-55kext.rc', str(rc))
         # also read prelink.log
@@ -533,6 +541,7 @@ if __name__ == '__main__':
                 fd_local = t / 'uefi-out/SILICIUM_UEFI.fd'
                 fd_url = os.environ.get('ELDEN_FD_URL', '')
                 if not fd_local.is_file() and fd_url:
+                    fd_local.parent.mkdir(parents=True, exist_ok=True)
                     import urllib.request
                     urllib.request.urlretrieve(fd_url, fd_local)
                 payload_fat = kwork / 'payload/payload.img' if kwork else None
