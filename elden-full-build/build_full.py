@@ -595,6 +595,52 @@ if __name__ == '__main__':
                         '--work', str(t / 'pack-work'), '--clang', '/opt/homebrew/opt/llvm@20/bin/clang',
                         '--output', str(artifacts / 'ram.img'),
                     ], cwd=sb / 'uefi', timeout=900, extra_env=uefi_env, required=False)
+        elif mode == 'packonly':
+            # 不编译内核：直接用公开 release 里的 kernel.macho 打 payload + ram.img
+            import urllib.request
+            kern_url = os.environ.get('ELDEN_KERNEL_URL',
+                'https://github.com/x-x-xqh/elden-24b156-public-build/releases/download/build-inputs/kernel.macho')
+            prebuilt = t / 'prebuilt-kernel.macho'
+            if not prebuilt.is_file():
+                print('downloading prebuilt kernel:', kern_url, flush=True)
+                urllib.request.urlretrieve(kern_url, prebuilt)
+            save('prebuilt-kernel.size', str(prebuilt.stat().st_size))
+            run_step('unixnu-defconfig', ['./unixnu', 'defconfig', 'elden-ufs_ipados27_display_defconfig', *args],
+                     cwd=core, timeout=600, required=True)
+            rc_f = 1
+            for _fu in range(4):
+                rc_f, _o = run_step('unixnu-fetch', ['./unixnu', 'fetch', *args], cwd=core, timeout=3600, required=False)
+                if rc_f == 0:
+                    break
+            kwork = find_kwork()
+            if not kwork:
+                raise SystemExit('no build dir after defconfig')
+            (kwork / 'kernel').mkdir(parents=True, exist_ok=True)
+            shutil.copy2(prebuilt, kwork / 'kernel/kernel.macho')
+            fd = t / 'uefi-out/SILICIUM_UEFI.fd'
+            if not fd.is_file():
+                fd.parent.mkdir(parents=True, exist_ok=True)
+                url = os.environ.get('ELDEN_FD_URL', '')
+                if not url:
+                    raise SystemExit('ELDEN_FD_URL unset')
+                urllib.request.urlretrieve(url, fd)
+            shutil.copy2(fd, artifacts / 'SILICIUM_UEFI.fd')
+            rc_p, out_p = run_step('build-payload-fat', ['./unixnu', 'build', 'payload', *args],
+                                   cwd=core, timeout=2400, required=False)
+            payload_img = kwork / 'payload/payload.img'
+            if payload_img.is_file():
+                shutil.copy2(payload_img, artifacts / 'payload.img')
+                bscript = sb / 'uefi/scripts/build_phase2_image.py'
+                clang = '/opt/homebrew/opt/llvm@20/bin/clang'
+                run_step('pack-ram-img', [
+                    sys.executable, str(bscript),
+                    '--kind', 'boot', '--embed-payload', '--header-version', '4',
+                    '--fd', str(fd), '--payload', str(payload_img),
+                    '--work', str(t / 'pack-work'), '--clang', clang,
+                    '--output', str(artifacts / 'ram.img'),
+                ], cwd=sb / 'uefi', timeout=900,
+                   extra_env={'PATH': '/opt/homebrew/opt/llvm@20/bin:/opt/homebrew/bin:' + os.environ.get('PATH', '')},
+                   required=False)
         elif mode == 'uefi':
             # Run UEFI build script via subprocess so we can still exit 0 and upload build logs on failure
             uefi_env = dict(os.environ, HOMEBREW_NO_AUTO_UPDATE='1')
