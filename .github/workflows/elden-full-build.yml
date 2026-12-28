@@ -66,18 +66,15 @@ jobs:
           path: |
             /tmp/ipsw-cache
           key: elden-ipsw-24b156-cache-v1
-      - name: Cache XNU compiled objects and tree
+      - name: Cache XNU compiled objects
         uses: actions/cache@v4
         with:
           path: |
             ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/tree/.cache/xnu-work
-            ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/tree/.cache/fakeroot
-            ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/tree/build/xnu
-            ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/.config
-            ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/xnu-inputs.json
-          key: elden-xnu-obj-stable-v1
+            ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/tree/build/xnu/ios-obj
+          key: elden-xnu-v2-${{ github.run_id }}
           restore-keys: |
-            elden-xnu-obj-
+            elden-xnu-v2-
       - name: Build kernel, prelink, payload
         run: python3 "$GITHUB_WORKSPACE/elden-full-build/build_full.py" kernel
       - name: Upload kernel logs

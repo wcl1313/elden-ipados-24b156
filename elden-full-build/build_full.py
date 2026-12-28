@@ -179,6 +179,20 @@ def stage_iphoneos_firmware():
                 shutil.copy2(out / win / fn, root_dest / win / fn)
             shutil.copy2(out / win / 'manifest.header.bin', root_dest / win / 'manifest.bin')
     (t / 'real-policy-dir').write_text(str(out))
+    # Delete large downloaded .dmg / .aea files now that policies and kernelcache are extracted (saves ~40 GB disk)
+    import shutil as _sh
+    for ext in ('*.dmg', '*.dmg.aea'):
+        for f in (core / 'out/ipsw').rglob(ext) if (core / 'out/ipsw').exists() else []:
+            try:
+                f.unlink()
+                print('Removed temporary IPSW file:', f, flush=True)
+            except Exception as e:
+                print('cleanup warn:', e)
+    # Also delete decryption zip cache subdir non-image junk if large
+    try:
+        subprocess.run(['df', '-h', str(t)], check=False)
+    except Exception:
+        pass
     shutil.copytree(out, t / 'verified-root-24B156-full', dirs_exist_ok=True)
     save('real-policies-summary.json', {
         'os': json.loads((out / 'OS/verification.json').read_text()),
@@ -236,7 +250,7 @@ def build_real_kernel():
         'ELDEN_DRIVERS_DIR': str(sb / 'drivers'),
         'XNU_ELDEN_TOUCH': '1',
         'XNU_BOOTSTRAP': '0',
-        'JOBS': '6',
+        'JOBS': '8',
         'PATH': '/opt/homebrew/opt/llvm@20/bin:/opt/homebrew/opt/llvm/bin:/opt/homebrew/bin:' + os.environ.get('PATH', ''),
         'UNIXNU_ELDEN_AES_DONOR': (t / 'kernelcache-real.path').read_text().strip() if (t / 'kernelcache-real.path').exists() else '',
     }

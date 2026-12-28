@@ -153,6 +153,7 @@ if _lcd_cpp.is_file():
         _lcd_cpp.write_text(_lc2)
         print('Patched EldenLcd24B156.cpp PlatformIo initializer for 6-field struct')
 shutil.copy2(sb / 'drivers/iris-vpu/EldenVideoToolboxPV.cpp', kit_elden / 'EldenVideoToolboxPV.cpp')
+shutil.copytree(sb / 'drivers/iris-vpu/EldenIris24B156', kit_elden / 'EldenIris24B156', dirs_exist_ok=True)
 
 # Patch staged build scripts to resolve paths inside sb (also stage into sb/scripts later)
 scripts_to_fix = [
