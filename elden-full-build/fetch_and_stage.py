@@ -143,6 +143,15 @@ for p in (sb / 'drivers/keystore').glob('*'):
 for p in (blcd / 'lcd').glob('*'):
     if p.is_file():
         shutil.copy2(p, kit_elden / 'EldenLcd24B156' / p.name)
+# Align EldenLcd24B156.cpp Platform.h io initializer to 6-field struct in public repo
+_lcd_cpp = kit_elden / 'EldenLcd24B156' / 'EldenLcd24B156.cpp'
+if _lcd_cpp.is_file():
+    _lc = _lcd_cpp.read_text()
+    _lc2 = _lc.replace('backlight.platform.io = {nullptr, readMmio, writeMmio, nowUs, delayUs, gccLock, se2Lock};',
+                       'backlight.platform.io = {nullptr, readMmio, writeMmio, nowUs, delayUs, gccLock}; (void)se2Lock;')
+    if _lc2 != _lc:
+        _lcd_cpp.write_text(_lc2)
+        print('Patched EldenLcd24B156.cpp PlatformIo initializer for 6-field struct')
 shutil.copy2(sb / 'drivers/iris-vpu/EldenVideoToolboxPV.cpp', kit_elden / 'EldenVideoToolboxPV.cpp')
 
 # Patch staged build scripts to resolve paths inside sb (also stage into sb/scripts later)

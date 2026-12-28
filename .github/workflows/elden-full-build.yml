@@ -73,7 +73,9 @@ jobs:
             ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/tree/.cache/xnu-work
             ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/tree/.cache/fakeroot
             ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/tree/build/xnu
-          key: elden-xnu-obj-${{ github.sha }}
+            ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/.config
+            ${{ runner.temp }}/core/out/elden/ipados-27.2.1-24B156/*/xnu-inputs.json
+          key: elden-xnu-obj-stable-v1
           restore-keys: |
             elden-xnu-obj-
       - name: Build kernel, prelink, payload
