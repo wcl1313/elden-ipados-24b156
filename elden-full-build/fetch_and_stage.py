@@ -275,12 +275,13 @@ lib = TREE / 'build/adreno830/libEldenAdreno830Metal.a'
 lib.parent.mkdir(parents=True, exist_ok=True)
 
 objs = []
-cpp_files = sorted(A830.glob('*.cpp'))
+A830_CORE = ['A830Cp','A830Dcvs','A830Fence','A830Gmu','A830Irq','A830PowerState','A830Preempt','A830Recovery','A830SelfTest','A830Smmu','A830Zap','Adreno830Start','Adreno830Status','EldenAdreno830MetalBoard','NativeAdrenoGmuContext','NativeAdrenoGmuMemory','NativeAdrenoGpuContext','NativeAdrenoMemory','NativeAdrenoPublish','NativeAdrenoRing','NativeAdrenoSubmit','NativeAdrenoSync','NativeAdrenoUserClient','NativeAdrenoVm']
+cpp_files = [A830 / (n + '.cpp') for n in A830_CORE if (A830 / (n + '.cpp')).is_file()]
 c_files = sorted((A830 / 'platform/sm8750').glob('*.c')) + sorted((A830 / 'board').glob('*.c'))
 pm4_dir = TREE / 'kits/AdrenoPM4'
 if pm4_dir.is_dir():
     c_files += [p for p in sorted(pm4_dir.glob('*.c')) if not p.name.startswith('test_')]
-cpp_files += sorted((A830 / 'board').glob('*.cpp'))
+
 print(f"Building {len(cpp_files)} C++ and {len(c_files)} C Adreno830 objects from pure source", flush=True)
 
 r_cpp = json.loads((TREE / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json').read_text().strip().rstrip(','))
@@ -385,11 +386,7 @@ real_archives = [
     'component:RamBlock',
     'component:AppleKeyStoreState',
     'build-legacy-display-24b156.py',
-    'build-elden-touch-24b156.py',
     'build-elden-battery-24b156.py',
-    'build-elden-wifi-24b156.py',
-    'build-elden-iris-24b156.py',
-    'build-elden-buttons-audio-24b156.py',
     'build-elden-adreno830-pure.py',
     'build-diagnostic-weak-defaults.py',
 ]

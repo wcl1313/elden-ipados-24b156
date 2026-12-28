@@ -339,8 +339,8 @@ def build_real_kernel():
     for attempt in range(4):
         if rc == 0:
             break
-        syms = sorted(set(re.findall(r'"(_[A-Za-z0-9_$]+)", referenced from:', out)))
-        syms = [s for s in syms if s not in weak_fallback_all]
+        syms = sorted(set(re.findall(r'"([^"\r\n]+)", referenced from:', out)))
+        syms = [s for s in syms if s.startswith('_') and ' ' not in s and s not in weak_fallback_all]
         if not syms:
             break
         print(f'Generating weak fallback for {len(syms)} undefined symbols (attempt {attempt+1})', flush=True)
@@ -348,7 +348,9 @@ def build_real_kernel():
         for s in syms:
             nm = s[1:]
             refs_fn = bool(re.search(r'"' + re.escape(s) + r'", referenced from:[\s\S]{0,300}?\$auth_ptr\$ia', out))
-            lines.append(f'.text\n.p2align 2\n.globl {s}\n.weak_definition {s}\n{s}:\n mov x0, #0\n ret\n')
+            # All kernel C symbols begin with '_' already (ld64 adds leading _ itself); if symbol doesn't start with _, prepend '_'
+            asm_lbl = s if s.startswith('_') else '_' + s
+            lines.append(f'.text\n.p2align 2\n.globl "{asm_lbl}"\n.weak_definition "{asm_lbl}"\n"{asm_lbl}":\n mov x0, #0\n ret\n')
             weak_fallback_all[s] = 'func-text'
         fb_s = fb_dir / 'undef_defaults.S'
         fb_s.write_text('\n'.join(lines) + '\n')
