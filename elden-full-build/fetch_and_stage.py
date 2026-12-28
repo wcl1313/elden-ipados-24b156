@@ -155,6 +155,19 @@ if _lcd_cpp.is_file():
 shutil.copy2(sb / 'drivers/iris-vpu/EldenVideoToolboxPV.cpp', kit_elden / 'EldenVideoToolboxPV.cpp')
 shutil.copytree(sb / 'drivers/iris-vpu/EldenIris24B156', kit_elden / 'EldenIris24B156', dirs_exist_ok=True)
 
+# Stage QcomGeniSpi and AdrenoMetal into sb/drivers for direct script paths and relative includes
+shutil.copytree(t / 'genispi', sb / 'drivers/QcomGeniSpi', dirs_exist_ok=True)
+fetch_rev('adreno-metal-src', 'UniXNU/AdrenoMetal', 'c9ebd2fb17253996f0a8d835c9ab7c2f740778e1')
+am_src_dir = t / 'adreno-metal-src'
+am_link = sb / 'drivers/AdrenoMetal'
+if am_src_dir.is_dir() and not am_link.exists():
+    am_link.symlink_to(am_src_dir, target_is_directory=True)
+# Copy FatVolume/QcomMdt headers into wifi/ModemFiles and iris dirs so #include "..." resolves locally
+pmic_inc = sb / 'drivers/battery/EldenBattery24B156/pmic'
+for hdr in pmic_inc.glob('*.h'):
+    for ddir in [sb / 'drivers/wifi/EldenWifi24B156/hw/wifi', sb / 'drivers/iris-vpu/EldenIris24B156']:
+        shutil.copy2(hdr, ddir / hdr.name)
+
 # Patch staged build scripts to resolve paths inside sb (also stage into sb/scripts later)
 scripts_to_fix = [
     sb / 'tools/board-scripts/build-legacy-display-24b156.py',
@@ -250,7 +263,7 @@ incs = [
     '-I', str(DEVICE / 'soc/sm8750/include'),
     '-I', str(TREE / '.cache/xnu-work/osfmk'),
     '-I', str(TREE / '.cache/xnu-work/bsd'),
-    '-I', str(TREE / 'drivers/AdrenoMetal'),
+    '-I', str(TREE / 'drivers/AdrenoMetal'), '-I', str(DEVICE / 'drivers/AdrenoMetal'), '-I', str(A830),
     '-I', str(TREE / 'kits/ArmSmmu4K'), '-I', str(TREE / 'kits/AdrenoPM4'),
     '-I', str(TREE / 'kits/AdrenoFirmware'),
 ]
