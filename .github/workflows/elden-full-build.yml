@@ -176,8 +176,9 @@ jobs:
           path: ${{ runner.temp }}/uefi-dl
       - name: Merge UEFI FD
         run: |
+          mkdir -p "$RUNNER_TEMP/full-artifacts"
           if [ -f "$RUNNER_TEMP/uefi-dl/SILICIUM_UEFI.fd" ]; then cp "$RUNNER_TEMP/uefi-dl/SILICIUM_UEFI.fd" "$RUNNER_TEMP/full-artifacts/"; fi
-          ls -la "$RUNNER_TEMP/full-artifacts"
+          ls -la "$RUNNER_TEMP/full-artifacts" || true
       - name: Pack ram.img
         run: python3 "$GITHUB_WORKSPACE/elden-full-build/build_full.py" pack
       - name: Upload final ram.img and pack logs

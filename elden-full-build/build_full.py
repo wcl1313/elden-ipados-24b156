@@ -344,12 +344,13 @@ def build_real_kernel():
         defined = set()
         undefined = set()
         nm_bins = ['/opt/homebrew/opt/llvm@20/bin/llvm-nm', 'llvm-nm']
-        def run_nm(paths, mode):
+        def run_nm(paths, mode, defined_only=False):
             res = []
             # batch to avoid arg limits
             for k in range(0, len(paths), 200):
                 for nb in nm_bins:
-                    p = subprocess.run([nb, mode, *[str(x) for x in paths[k:k+200]]], capture_output=True, text=True)
+                    extra_flags = ['--defined-only'] if defined_only else []
+                    p = subprocess.run([nb, mode, *extra_flags, *[str(x) for x in paths[k:k+200]]], capture_output=True, text=True)
                     if p.returncode == 0 or p.stdout:
                         res.extend(p.stdout.splitlines())
                         break
@@ -364,11 +365,11 @@ def build_real_kernel():
                 undefined.add(parts[-1])
         # defined in driver archives & object files
         ars = [p for p in (tr / 'build').rglob('*.a') if p.is_file()]
-        for line in run_nm(ars, '-g --defined-only'.split()):
+        for line in run_nm(ars, '-g', defined_only=True):
             parts = line.strip().split()
             if parts and parts[-1].startswith('_') and len(parts) >= 2 and parts[-2] != 'U':
                 defined.add(parts[-1])
-        for line in run_nm(objs, '-g --defined-only'.split()):
+        for line in run_nm(objs, '-g', defined_only=True):
             parts = line.strip().split()
             if parts and parts[-1].startswith('_') and len(parts) >= 2 and parts[-2] != 'U':
                 defined.add(parts[-1])
