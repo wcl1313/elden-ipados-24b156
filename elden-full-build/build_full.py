@@ -128,14 +128,9 @@ def stage_iphoneos_firmware():
     common = args
     ctx = Context(_parser().parse_args(['defconfig', 'elden-ufs_ipados27_display_defconfig', *common]))
     ctx.config_name = 'elden-ufs_ipados27_display_defconfig'
-    # Persist IPSW cache across runs using /tmp/ipsw-cache via symlink
-    ipsw_cache_dir = Path('/tmp/ipsw-cache')
-    ipsw_cache_dir.mkdir(parents=True, exist_ok=True)
-    target_ipsw = core / 'out/ipsw'
-    if not target_ipsw.exists():
-        target_ipsw.parent.mkdir(parents=True, exist_ok=True)
-        target_ipsw.symlink_to(ipsw_cache_dir, target_is_directory=True)
     ctx.out_root = core / 'out'
+    if (core / 'out/ipsw').is_symlink():
+        (core / 'out/ipsw').unlink()
     source = Ipsw(ctx)
     # Extract kernelcache + trust caches via official IPSW class
     from unixnu import ipsw as ipsw_mod
