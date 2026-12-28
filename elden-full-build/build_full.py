@@ -148,11 +148,18 @@ def stage_iphoneos_firmware():
     root = pdoc['root']
     out = t / 'real-policies'
     env = dict(os.environ, PATH='/opt/homebrew/opt/openssl@3/bin:' + os.environ.get('PATH', ''))
+    print('IPSW dir contents:', [(p.name, p.stat().st_size) for p in (core / 'out/ipsw/24B156').glob('*') if p.is_file()], flush=True)
+    print('OS uuid expected=', root['os_volume_uuid'], 'SystemOS uuid expected=', root['systemos_volume_uuid'], flush=True)
     cmd = [sys.executable, str(core / 'scripts/make-root-policies.py'), '--tree', str(core),
            '--output', str(out),
            '--window', f"OS={os_img}:{root['os_volume_uuid']}",
            '--window', f"SystemOS={sys_img}:{root['systemos_volume_uuid']}"]
-    subprocess.run(cmd, env=env, check=True)
+    pr = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    save('make-root-policies-stdout.log', pr.stdout or '')
+    save('make-root-policies-stderr.log', pr.stderr or '')
+    print('make-root-policies rc=', pr.returncode, 'stdout tail=', (pr.stdout or '')[-1500:], 'stderr tail=', (pr.stderr or '')[-2500:], flush=True)
+    if pr.returncode != 0:
+        raise RuntimeError('make-root-policies failed rc=' + str(pr.returncode))
     for win in ('OS', 'SystemOS'):
         rec = json.loads((out / win / 'verification.json').read_text())
         print(f"REAL policy {win}: uuid={rec['volume_uuid']} sha={rec['image_sha256']} blocks={rec['blocks_verified']}", flush=True)
