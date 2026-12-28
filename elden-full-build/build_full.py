@@ -386,6 +386,13 @@ def build_real_kernel():
     if kfile.is_file():
         shutil.copy2(kfile, artifacts / 'kernel.macho')
         (artifacts / 'kernel.macho.sha256').write_text(hashlib.sha256(kfile.read_bytes()).hexdigest() + '\n')
+    if rc == 0:
+        # Build the official RELEASE fileset-reference kernel (required by prelink extra_args --fileset-reference)
+        ref_env = dict(env, JOBS='8')
+        ref_script = tr / 'scripts/build-fileset-release-reference.py'
+        if ref_script.is_file():
+            run_step('build-fileset-reference', [sys.executable, str(ref_script), '--tree', str(tr)],
+                     cwd=tr, timeout=3600, extra_env=ref_env, required=False)
     return rc == 0
 
 
