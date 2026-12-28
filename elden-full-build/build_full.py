@@ -341,7 +341,7 @@ def build_real_kernel():
     for attempt in range(6):
         if rc == 0:
             break
-        syms = sorted(set(re.findall(r'"(_[A-Za-z0-9_$]+)", referenced from:', out)))
+        syms = sorted(set(re.findall(r'"(_[A-Za-z0-9_$.]+)", referenced from:', out)))
         syms = [s for s in syms if s not in weak_fallback_all]
         if not syms:
             break
