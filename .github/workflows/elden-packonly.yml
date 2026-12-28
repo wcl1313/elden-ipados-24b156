@@ -1,0 +1,78 @@
+name: Elden TB322FC - packonly (payload + ram.img from prebuilt kernel)
+'on':
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elden-packonly-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  pack:
+    runs-on: macos-26
+    continue-on-error: true
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      GIT_TERMINAL_PROMPT: '0'
+      PYTHONUTF8: '1'
+      UNIXNU_IPSW_JOBS: '16'
+      LINK_A830: '0'
+      ELDEN_FD_URL: https://github.com/x-x-xqh/elden-24b156-public-build/releases/download/build-inputs/SILICIUM_UEFI.fd
+      ELDEN_KERNEL_URL: https://github.com/x-x-xqh/elden-24b156-public-build/releases/download/build-inputs/kernel.macho
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: |
+            elden-full-build
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Install host tools
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $XCODE_APP"
+          echo "DEVELOPER_DIR=$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
+          brew list --formula llvm@20 >/dev/null 2>&1 || brew install llvm@20
+          for pkg in lld@20 mtools dtc unifdef openssl@3 cmake ninja python@3.13; do
+            brew list --formula "$pkg" >/dev/null 2>&1 || brew install "$pkg"
+          done
+          brew list blacktop/tap/ipsw >/dev/null 2>&1 || brew install --formula blacktop/tap/ipsw
+          ln -sfn "$(brew --prefix llvm@20)" /opt/homebrew/opt/llvm
+          echo "PATH=$(brew --prefix llvm@20)/bin:$(brew --prefix lld@20)/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" >> "$GITHUB_ENV"
+      - name: Fetch and stage
+        run: python3 "$GITHUB_WORKSPACE/elden-full-build/fetch_and_stage.py"
+      - name: Stage public vendor firmware
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p vendor-fw
+          FW_BASE="https://raw.githubusercontent.com/armbian/firmware/HEAD"
+          curl -fsSL "$FW_BASE/qcom/gen80000_gmu.bin" -o vendor-fw/gen80000_gmu.bin
+          curl -fsSL "$FW_BASE/qcom/gen80000_sqe.fw" -o vendor-fw/gen80000_sqe.fw
+          curl -fsSL "$FW_BASE/qcom/gen80000_aqe.fw" -o vendor-fw/gen80000_aqe.fw
+          curl -fsSL "$FW_BASE/qcom/sm8750/LENOVO/elden/gen80000_zap.mbn" -o vendor-fw/gen80000_zap.mbn
+          curl -fsSL "https://raw.githubusercontent.com/polygraphene/android_device_lenovo_TB322FC/c9c6a9f1287e5b416c3480c5fe06b23dc54c9ab8/recovery/root/vendor/firmware/novatek_ts_csot_3k_fw.bin" -o vendor-fw/novatek_ts_csot_3k_fw.bin
+          python3 board/tools/gen-firmware-headers.py --fw-dir "$RUNNER_TEMP/vendor-fw" --manifest board/manifests/firmware-hashes.json --out stage-board/drivers/adreno830/EldenAdreno830MetalFirmware.h
+      - name: Pack payload + ram.img
+        run: python3 "$GITHUB_WORKSPACE/elden-full-build/build_full.py" packonly
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: packonly-logs
+          path: ${{ runner.temp }}/full-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: packonly-artifacts
+          path: ${{ runner.temp }}/full-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
