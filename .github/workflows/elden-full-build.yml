@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   kernel:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 120
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -86,7 +86,7 @@ jobs:
           retention-days: 7
 
   uefi:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 120
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -141,8 +141,9 @@ jobs:
           retention-days: 7
 
   pack:
-    runs-on: xcode-27
+    runs-on: macos-26
     needs: [kernel, uefi]
+    if: always()
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
