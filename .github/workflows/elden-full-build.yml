@@ -13,7 +13,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        runner: [macos-26, xcode-27]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
