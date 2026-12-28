@@ -339,43 +339,8 @@ def build_real_kernel():
     for attempt in range(6):
         if rc == 0:
             break
-        # Exact undefined symbol extraction via llvm-nm on kernel build dir (immune to C++ demangling)
-        obj_dir = tr / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837'
-        defined = set()
-        undefined = set()
-        nm_bins = ['/opt/homebrew/opt/llvm@20/bin/llvm-nm', 'llvm-nm']
-        def run_nm(paths, mode, defined_only=False):
-            res = []
-            # batch to avoid arg limits
-            for k in range(0, len(paths), 200):
-                for nb in nm_bins:
-                    extra_flags = ['--defined-only'] if defined_only else []
-                    p = subprocess.run([nb, mode, *extra_flags, *[str(x) for x in paths[k:k+200]]], capture_output=True, text=True)
-                    if p.returncode == 0 or p.stdout:
-                        res.extend(p.stdout.splitlines())
-                        break
-            return res
-        objs = [p for p in obj_dir.rglob('*') if p.suffix in ('.o', '.cpo') and p.is_file()]
-        # also link.filelist if present
-        for line in run_nm(objs, '-g'):
-            line=line.strip()
-            if not line: continue
-            parts = line.split()
-            if len(parts) >= 2 and parts[-2] == 'U':
-                undefined.add(parts[-1])
-        # defined in driver archives & object files
-        ars = [p for p in (tr / 'build').rglob('*.a') if p.is_file()]
-        for line in run_nm(ars, '-g', defined_only=True):
-            parts = line.strip().split()
-            if parts and parts[-1].startswith('_') and len(parts) >= 2 and parts[-2] != 'U':
-                defined.add(parts[-1])
-        for line in run_nm(objs, '-g', defined_only=True):
-            parts = line.strip().split()
-            if parts and parts[-1].startswith('_') and len(parts) >= 2 and parts[-2] != 'U':
-                defined.add(parts[-1])
-        todo = undefined - defined - set(weak_fallback_all.keys())
-        # Exclude symbols provided by system kext fileset (prelink resolves those) ONLY if we really want native link? For native link we need them defined or weak.
-        syms = sorted(todo)[:200]
+        syms = sorted(set(re.findall(r'"(_[A-Za-z0-9_$]+)", referenced from:', out)))
+        syms = [s for s in syms if s not in weak_fallback_all]
         if not syms:
             break
         print(f'Generating weak fallback for {len(syms)} undefined symbols (attempt {attempt+1})', flush=True)
