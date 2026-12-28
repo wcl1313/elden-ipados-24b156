@@ -263,6 +263,16 @@ def build_real_kernel():
         (tr / 'refer').mkdir(exist_ok=True)
         (tr / 'refer/IOHIDFamily').symlink_to(ref_mod.path, target_is_directory=True)
         print('Linked refer/IOHIDFamily ->', ref_mod.path, flush=True)
+    hid_inc = tr / 'build/elden-touch/include'
+    (hid_inc / 'IOKit/hid').mkdir(parents=True, exist_ok=True)
+    (hid_inc / 'IOKit/hidsystem').mkdir(parents=True, exist_ok=True)
+    if (tr / 'refer/IOHIDFamily').is_dir():
+        for hd in (tr / 'refer/IOHIDFamily/IOHIDFamily').glob('*.h'):
+            shutil.copy2(hd, hid_inc / 'IOKit/hid' / hd.name)
+        hidsys = tr / 'refer/IOHIDFamily/IOHIDSystem/IOKit/hidsystem'
+        if hidsys.is_dir():
+            for hd in hidsys.glob('*.h'):
+                shutil.copy2(hd, hid_inc / 'IOKit/hidsystem' / hd.name)
     # Step 1: run kernel bootstrap via unixnu build kernel --skip-prelink? That runs build_archives too.
     # To control relink after injecting CONFIG_XNU_EXTRA_LD_ARCHIVES, we run archive recipes explicitly,
     # then run build-xnu-4k-baseline.sh build.

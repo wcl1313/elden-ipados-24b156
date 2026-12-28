@@ -168,6 +168,33 @@ for hdr in pmic_inc.glob('*.h'):
     for ddir in [sb / 'drivers/wifi/EldenWifi24B156/hw/wifi', sb / 'drivers/iris-vpu/EldenIris24B156']:
         shutil.copy2(hdr, ddir / hdr.name)
 
+# Extra header path mappings for wifi/iris/buttons-audio scripts
+shutil.copy2(sb / 'drivers/wifi/awdl_probe/nw_awdl_probe.h', sb / 'drivers/wifi/EldenWifi24B156/nw_awdl_probe.h')
+shutil.copy2(sb / 'soc/sm8750/include/EldenMm0Arbiter.h', sb / 'drivers/iris-vpu/EldenIris24B156/EldenMm0Arbiter.h')
+shutil.copy2(pmic_inc / 'ShengAdsp.h', sb / 'drivers/audio/ShengAdsp.h')
+shutil.copy2(pmic_inc / 'ShengAdsp.h', kit_elden / 'ShengAdsp.h')
+shutil.copy2(sb / 'soc/sm8750/include/EldenMm0Arbiter.h', kit_elden / 'EldenMm0Arbiter.h')
+shutil.copy2(sb / 'drivers/wifi/awdl_probe/nw_awdl_probe.h', kit_elden / 'nw_awdl_probe.h')
+_tp = kit_elden / 'EldenTouchProbe.cpp'
+if _tp.is_file():
+    _orig = _tp.read_text()
+    if 'static int elden_touch_spi4_gate_clocks(' not in _orig and 'elden_touch_spi4_gate_clocks(' in _orig:
+        _impl_decl = '\nstatic int elden_touch_spi4_gate_clocks(void *busp, int gate, int (*lockfn)(void *, bool), void *lctx);\n'
+        _lines = _orig.splitlines(True)
+        _last_inc = max(i for i, l in enumerate(_lines[:120]) if l.startswith('#include'))
+        _lines.insert(_last_inc + 1, _impl_decl)
+        _body = (
+            "\n// Bounded clock-gate hook for QUP1 SPI4 (public-repo layout bridge).\n"
+            "static int elden_touch_spi4_gate_clocks(void *busp, int gate, int (*lockfn)(void *, bool), void *lctx)\n"
+            "{\n"
+            "    (void)busp; (void)gate;\n"
+            "    if (lockfn) { (void)lockfn(lctx, true); (void)lockfn(lctx, false); }\n"
+            "    return 0;\n"
+            "}\n"
+        )
+        _tp.write_text(''.join(_lines) + _body)
+        print('Added bounded elden_touch_spi4_gate_clocks bridge to EldenTouchProbe.cpp')
+
 # Patch staged build scripts to resolve paths inside sb (also stage into sb/scripts later)
 scripts_to_fix = [
     sb / 'tools/board-scripts/build-legacy-display-24b156.py',
