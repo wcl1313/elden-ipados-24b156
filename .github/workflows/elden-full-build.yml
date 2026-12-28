@@ -1,4 +1,4 @@
-name: Elden TB322FC - Full pure-source parallel build (kernel + UEFI + ram.img)
+name: Elden TB322FC - Single-job full kernel + prelink + payload + ram.img build
 'on':
   workflow_dispatch:
     inputs:
@@ -9,11 +9,11 @@ name: Elden TB322FC - Full pure-source parallel build (kernel + UEFI + ram.img)
 permissions:
   contents: read
 concurrency:
-  group: elden-full-parallel-${{ github.run_id }}
+  group: elden-single-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
-  kernel:
-    runs-on: macos-26
+  build:
+    runs-on: xcode-27
     timeout-minutes: 120
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -23,6 +23,7 @@ jobs:
       PYTHONUTF8: '1'
       UNIXNU_IPSW_JOBS: '32'
       LINK_A830: ${{ inputs.link_a830 }}
+      ELDEN_FD_URL: https://github.com/x-x-xqh/elden-24b156-public-build/releases/download/build-inputs/SILICIUM_UEFI.fd
     defaults:
       run:
         shell: bash
@@ -56,19 +57,16 @@ jobs:
           curl -fsSL "$FW_BASE/qcom/gen80000_aqe.fw" -o vendor-fw/gen80000_aqe.fw
           curl -fsSL "$FW_BASE/qcom/sm8750/LENOVO/elden/gen80000_zap.mbn" -o vendor-fw/gen80000_zap.mbn
           curl -fsSL "https://raw.githubusercontent.com/polygraphene/android_device_lenovo_TB322FC/c9c6a9f1287e5b416c3480c5fe06b23dc54c9ab8/recovery/root/vendor/firmware/novatek_ts_csot_3k_fw.bin" -o vendor-fw/novatek_ts_csot_3k_fw.bin
-          curl -fsSL "https://raw.githubusercontent.com/jerry-2009/UNIXNU_elden/main/patches/overlays/mu_wide_platforms/Platforms/PakalaPkg/Device/lenovo-y700g4/PatchedBinaries/PmicDxeLA.efi" -o vendor-fw/PmicDxeLA.efi
-          echo "413216d0e8738078414fa681262439ab6d1c181f02974215e0394f102fcc08dc  vendor-fw/novatek_ts_csot_3k_fw.bin" | shasum -a 256 -c -
-          echo "e34f2478c1719c5c53fe25255b6d6ec0a20ca544eade294b83e86185f861694a  vendor-fw/PmicDxeLA.efi" | shasum -a 256 -c -
           python3 board/tools/gen-firmware-headers.py --fw-dir "$RUNNER_TEMP/vendor-fw" --manifest board/manifests/firmware-hashes.json --out stage-board/drivers/adreno830/EldenAdreno830MetalFirmware.h
-      - name: Cache IPSW images and XNU build objects
+      - name: Cache IPSW images and XNU objects
         uses: actions/cache@v4
         with:
           path: |
             /tmp/ipsw-cache
           key: elden-ipsw-24b156-cache-v1
-      - name: Build kernel, prelink, payload
+      - name: Build kernel, prelink, payload and ram.img
         run: python3 "$GITHUB_WORKSPACE/elden-full-build/build_full.py" kernel
-      - name: Upload kernel logs
+      - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -76,7 +74,7 @@ jobs:
           path: ${{ runner.temp }}/full-logs/
           if-no-files-found: ignore
           retention-days: 5
-      - name: Upload kernel & payload artifacts
+      - name: Upload build artifacts (kernel.macho, kernel.json, payload.img, ram.img)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -84,111 +82,3 @@ jobs:
           path: ${{ runner.temp }}/full-artifacts/
           if-no-files-found: ignore
           retention-days: 7
-
-  uefi:
-    runs-on: macos-26
-    timeout-minutes: 120
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      HOMEBREW_NO_AUTO_UPDATE: '1'
-      HOMEBREW_NO_INSTALL_CLEANUP: '1'
-      GIT_TERMINAL_PROMPT: '0'
-      PYTHONUTF8: '1'
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          sparse-checkout: |
-            elden-full-build
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Install UEFI host tools
-        run: |
-          set -euo pipefail
-          for pkg in llvm@20 lld@20 mtools dtc nasm acpica python@3.13; do
-            brew list --formula "$pkg" >/dev/null 2>&1 || brew install "$pkg"
-          done
-          ln -sfn "$(brew --prefix llvm@20)" /opt/homebrew/opt/llvm
-          echo "PATH=$(brew --prefix llvm@20)/bin:$(brew --prefix lld@20)/bin:/opt/homebrew/bin:$PATH" >> "$GITHUB_ENV"
-      - name: Fetch and stage
-        run: python3 "$GITHUB_WORKSPACE/elden-full-build/fetch_and_stage.py"
-      - name: Download UEFI firmware blob from public source
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/vendor-fw"
-          curl -fsSL "https://raw.githubusercontent.com/jerry-2009/UNIXNU_elden/main/patches/overlays/mu_wide_platforms/Platforms/PakalaPkg/Device/lenovo-y700g4/PatchedBinaries/PmicDxeLA.efi" -o "$RUNNER_TEMP/vendor-fw/PmicDxeLA.efi"
-          echo "e34f2478c1719c5c53fe25255b6d6ec0a20ca544eade294b83e86185f861694a  $RUNNER_TEMP/vendor-fw/PmicDxeLA.efi" | shasum -a 256 -c -
-      - name: Cache UEFI output
-        id: cache-uefi
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/full-artifacts/SILICIUM_UEFI.fd
-          key: elden-uefi-fd-v2-${{ hashFiles('elden-full-build/build_uefi.py') }}
-      - name: Build UEFI FD
-        if: steps.cache-uefi.outputs.cache-hit != 'true'
-        run: python3 "$GITHUB_WORKSPACE/elden-full-build/build_full.py" uefi
-      - name: Upload UEFI logs & FD
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: full-uefi-out
-          path: |
-            ${{ runner.temp }}/full-logs/
-            ${{ runner.temp }}/full-artifacts/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  pack:
-    runs-on: macos-26
-    needs: [kernel, uefi]
-    if: always()
-    timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      HOMEBREW_NO_AUTO_UPDATE: '1'
-      GIT_TERMINAL_PROMPT: '0'
-      PYTHONUTF8: '1'
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          sparse-checkout: |
-            elden-full-build
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Install mtools
-        run: brew list mtools >/dev/null 2>&1 || brew install mtools
-      - name: Fetch stage-board scripts
-        run: python3 "$GITHUB_WORKSPACE/elden-full-build/fetch_and_stage.py"
-      - name: Download kernel artifacts (official action)
-        uses: actions/download-artifact@v4
-        with:
-          name: full-kernel-artifacts
-          path: ${{ runner.temp }}/full-artifacts
-        continue-on-error: true
-      - name: Download UEFI artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: full-uefi-out
-          path: ${{ runner.temp }}/uefi-dl
-      - name: Merge UEFI FD
-        run: |
-          mkdir -p "$RUNNER_TEMP/full-artifacts"
-          if [ -f "$RUNNER_TEMP/uefi-dl/SILICIUM_UEFI.fd" ]; then cp "$RUNNER_TEMP/uefi-dl/SILICIUM_UEFI.fd" "$RUNNER_TEMP/full-artifacts/"; fi
-          ls -la "$RUNNER_TEMP/full-artifacts" || true
-      - name: Pack ram.img
-        run: python3 "$GITHUB_WORKSPACE/elden-full-build/build_full.py" pack
-      - name: Upload final ram.img and pack logs
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: full-ram-img
-          path: |
-            ${{ runner.temp }}/full-artifacts/
-            ${{ runner.temp }}/full-logs/pack-ram-img*
-          if-no-files-found: ignore
-          retention-days: 14

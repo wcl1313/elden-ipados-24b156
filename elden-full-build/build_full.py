@@ -527,6 +527,21 @@ if __name__ == '__main__':
                         p = kwork / fn
                         if p.is_file():
                             shutil.copy2(p, artifacts / (Path(fn).name if not fn.startswith('payload/') else 'fat-' + Path(fn).name))
+                # If FD available in t/uefi-out or via env ELDEN_FD_URL, pack ram.img inline in same job!
+                fd_local = t / 'uefi-out/SILICIUM_UEFI.fd'
+                fd_url = os.environ.get('ELDEN_FD_URL', '')
+                if not fd_local.is_file() and fd_url:
+                    import urllib.request
+                    urllib.request.urlretrieve(fd_url, fd_local)
+                payload_fat = kwork / 'payload/payload.img' if kwork else None
+                if fd_local.is_file() and payload_fat and payload_fat.is_file():
+                    run_step('pack-ram-img', [
+                        sys.executable, str(sb / 'uefi/scripts/build_phase2_image.py'),
+                        '--kind', 'boot', '--embed-payload', '--header-version', '4',
+                        '--fd', str(fd_local), '--payload', str(payload_fat),
+                        '--work', str(t / 'pack-work'), '--clang', '/opt/homebrew/opt/llvm@20/bin/clang',
+                        '--output', str(artifacts / 'ram.img'),
+                    ], cwd=sb / 'uefi', timeout=900, extra_env=uefi_env, required=False)
         elif mode == 'uefi':
             # Run UEFI build script via subprocess so we can still exit 0 and upload build logs on failure
             uefi_env = dict(os.environ, HOMEBREW_NO_AUTO_UPDATE='1')
