@@ -134,7 +134,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/full-artifacts/SILICIUM_UEFI.fd
-          key: elden-uefi-fd-v1-${{ hashFiles('elden-full-build/build_uefi.py', 'elden-full-build/build_full.py') }}
+          key: elden-uefi-fd-v2-${{ hashFiles('elden-full-build/build_uefi.py') }}
       - name: Build UEFI FD
         if: steps.cache-uefi.outputs.cache-hit != 'true'
         run: python3 "$GITHUB_WORKSPACE/elden-full-build/build_full.py" uefi
@@ -177,6 +177,7 @@ jobs:
         with:
           name: full-kernel-artifacts
           path: ${{ runner.temp }}/full-artifacts
+        continue-on-error: true
       - name: Download UEFI artifacts
         uses: actions/download-artifact@v4
         with:

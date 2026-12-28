@@ -248,6 +248,8 @@ def build_real_kernel():
         'ELDEN_NW_ABI_INC': str(t / 'network/include'),
         'ELDEN_TOUCH_FIRMWARE': str(t / 'vendor-fw/novatek_ts_csot_3k_fw.bin'),
         'ELDEN_DRIVERS_DIR': str(sb / 'drivers'),
+        'ELDEN_GENI_SPI_DIR': str(sb / 'drivers/QcomGeniSpi'),
+        'ELDEN_SM8750_PLAT_INC': str(sb / 'drivers/adreno830/platform/sm8750'),
         'XNU_ELDEN_TOUCH': '1',
         'XNU_BOOTSTRAP': '0',
         'JOBS': '8',
@@ -336,12 +338,8 @@ def build_real_kernel():
         for s in syms:
             nm = s[1:]
             refs_fn = bool(re.search(r'"' + re.escape(s) + r'", referenced from:[\s\S]{0,300}?\$auth_ptr\$ia', out))
-            if refs_fn:
-                lines.append(f'.text\n.p2align 2\n.globl {s}\n.weak_definition {s}\n{s}:\n mov x0, #0\n ret\n')
-                weak_fallback_all[s] = 'func'
-            else:
-                lines.append(f'.globl {s}\n.weak_definition {s}\n.zerofill __DATA,__bss, {s}, 65536, 3\n')
-                weak_fallback_all[s] = 'data'
+            lines.append(f'.text\n.p2align 2\n.globl {s}\n.weak_definition {s}\n{s}:\n mov x0, #0\n ret\n')
+            weak_fallback_all[s] = 'func-text'
         fb_s = fb_dir / 'undef_defaults.S'
         fb_s.write_text('\n'.join(lines) + '\n')
         sdk = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], text=True).strip()

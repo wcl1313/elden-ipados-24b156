@@ -24,7 +24,7 @@ for src in extra_sources:
     _spec.loader.exec_module(_ssd)
     cmd = _ssd.compile_command(rec, src, dst, ['-I', str(ROOT / 'build/sheng-source-storage/headers/include'),
             '-I', str(sheng_dir), '-I', str(ROOT / 'kits/VerifiedRoot/include'),
-            '-I', str(ROOT / 'drivers/VirtioMmioBlock'), '-I', str(ROOT / '.cache/xnu-work/osfmk')], ['-Oz', '-Wno-error'])
+            '-I', str(ROOT / 'drivers/VirtioMmioBlock'), '-I', str(ROOT / '.cache/xnu-work/osfmk'), '-I', str(ROOT / 'drivers/QcomGeniSpi'), '-I', str(Path(os.environ.get('UNIXNU_DEVICE', '.')) / 'drivers/adreno830')], ['-Oz', '-Wno-error'])
     r = subprocess.run(cmd, cwd=rec['directory'], capture_output=True, text=True)
     (out_dir / (src.stem + '.board.log')).write_text(r.stdout + '\n' + r.stderr)
     if r.returncode != 0:
