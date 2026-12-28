@@ -19,16 +19,26 @@ def run(cmd, cwd=None):
     subprocess.run([str(c) for c in cmd], cwd=cwd, check=True)
 
 
+import time
+
 def fetch_rev(d, repo, rev, submodules=False):
     dest = t / d
     if (dest / '.git').exists():
         return
-    run(['git', 'init', '-q', '-b', 'main', str(dest)])
-    run(['git', '-C', str(dest), 'remote', 'add', 'origin', f'https://github.com/{repo}.git'])
-    run(['git', '-C', str(dest), '-c', 'http.version=HTTP/1.1', 'fetch', '-q', '--depth=1', '--no-tags', 'origin', rev])
-    run(['git', '-C', str(dest), '-c', 'core.autocrlf=false', 'checkout', '-q', '--detach', 'FETCH_HEAD'])
-    if submodules:
-        run(['git', '-C', str(dest), '-c', 'http.version=HTTP/1.1', 'submodule', 'update', '--init', '--depth', '1'])
+    for attempt in range(5):
+        try:
+            if not (dest / '.git').exists():
+                run(['git', 'init', '-q', '-b', 'main', str(dest)])
+                run(['git', '-C', str(dest), 'remote', 'add', 'origin', f'https://github.com/{repo}.git'])
+            subprocess.run(['git', '-C', str(dest), '-c', 'http.version=HTTP/1.1', 'fetch', '-q', '--depth=1', '--no-tags', 'origin', rev], check=True, timeout=180)
+            run(['git', '-C', str(dest), '-c', 'core.autocrlf=false', 'checkout', '-q', '--detach', 'FETCH_HEAD'])
+            if submodules:
+                run(['git', '-C', str(dest), '-c', 'http.version=HTTP/1.1', 'submodule', 'update', '--init', '--depth', '1'])
+            return
+        except Exception as e:
+            print(f"fetch_rev {repo} attempt {attempt+1} failed: {e}", flush=True)
+            time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f'fetch_rev {repo} {rev} failed after 5 attempts')
 
 
 fetch_rev('board', 'Thxsry/unixnu-elden', 'dc8756a7057618a7da4c5b40a4dac31a09c6be9b')

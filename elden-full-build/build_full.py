@@ -456,7 +456,14 @@ if __name__ == '__main__':
     try:
         if mode == 'kernel':
             run_step('unixnu-defconfig', ['./unixnu', 'defconfig', 'elden-ufs_ipados27_display_defconfig', *args], cwd=core, timeout=600, required=True)
-            run_step('unixnu-fetch', ['./unixnu', 'fetch', *args], cwd=core, timeout=3600, required=True)
+            for _fu in range(4):
+                _rc_u, _ = run_step('unixnu-fetch', ['./unixnu', 'fetch', *args], cwd=core, timeout=3600, required=False)
+                if _rc_u == 0:
+                    break
+                time.sleep(8 * (_fu + 1))
+            if _rc_u != 0:
+                collect_logs()
+                sys.exit(_rc_u)
             fetch_modules_and_tree()
             stage_iphoneos_firmware()
             ok = build_real_kernel()
