@@ -16,10 +16,10 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 2
-      continue-on-error: true
       matrix:
         runner: [macos-26, xcode-27]
     runs-on: ${{ matrix.runner }}
+    continue-on-error: true
     timeout-minutes: 120
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -79,7 +79,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: full-kernel-logs
+          name: full-kernel-logs-${{ matrix.runner }}
           path: ${{ runner.temp }}/full-logs/
           if-no-files-found: ignore
           retention-days: 5
@@ -87,7 +87,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: full-kernel-artifacts
+          name: full-kernel-artifacts-${{ matrix.runner }}
           path: ${{ runner.temp }}/full-artifacts/
           if-no-files-found: ignore
           retention-days: 7
