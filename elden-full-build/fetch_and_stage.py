@@ -275,8 +275,7 @@ lib = TREE / 'build/adreno830/libEldenAdreno830Metal.a'
 lib.parent.mkdir(parents=True, exist_ok=True)
 
 objs = []
-A830_CORE = ['A830Cp','A830Dcvs','A830Fence','A830Gmu','A830Irq','A830PowerState','A830Preempt','A830Recovery','A830SelfTest','A830Smmu','A830Zap','Adreno830Start','Adreno830Status','EldenAdreno830MetalBoard','NativeAdrenoGmuContext','NativeAdrenoGmuMemory','NativeAdrenoGpuContext','NativeAdrenoMemory','NativeAdrenoPublish','NativeAdrenoRing','NativeAdrenoSubmit','NativeAdrenoSync','NativeAdrenoUserClient','NativeAdrenoVm']
-cpp_files = [A830 / (n + '.cpp') for n in A830_CORE if (A830 / (n + '.cpp')).is_file()]
+cpp_files = [p for p in sorted(A830.glob('*.cpp')) if p.name != 'NativeAdrenoAccelerator.cpp']
 c_files = sorted((A830 / 'platform/sm8750').glob('*.c')) + sorted((A830 / 'board').glob('*.c'))
 pm4_dir = TREE / 'kits/AdrenoPM4'
 if pm4_dir.is_dir():

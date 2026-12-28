@@ -336,11 +336,45 @@ def build_real_kernel():
     fb_a = fb_dir / 'libUndefDefaults.a'
     fb_c.write_text('/* weak defaults for unimplemented hooks */\n')
     # Use full XNU compile command flags via recipe for proper arm64e kernel flags
-    for attempt in range(4):
+    for attempt in range(6):
         if rc == 0:
             break
-        syms = sorted(set(re.findall(r'"([^"\r\n]+)", referenced from:', out)))
-        syms = [s for s in syms if s.startswith('_') and ' ' not in s and s not in weak_fallback_all]
+        # Exact undefined symbol extraction via llvm-nm on kernel build dir (immune to C++ demangling)
+        obj_dir = tr / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837'
+        defined = set()
+        undefined = set()
+        nm_bins = ['/opt/homebrew/opt/llvm@20/bin/llvm-nm', 'llvm-nm']
+        def run_nm(paths, mode):
+            res = []
+            # batch to avoid arg limits
+            for k in range(0, len(paths), 200):
+                for nb in nm_bins:
+                    p = subprocess.run([nb, mode, *[str(x) for x in paths[k:k+200]]], capture_output=True, text=True)
+                    if p.returncode == 0 or p.stdout:
+                        res.extend(p.stdout.splitlines())
+                        break
+            return res
+        objs = [p for p in obj_dir.rglob('*') if p.suffix in ('.o', '.cpo') and p.is_file()]
+        # also link.filelist if present
+        for line in run_nm(objs, '-g'):
+            line=line.strip()
+            if not line: continue
+            parts = line.split()
+            if len(parts) >= 2 and parts[-2] == 'U':
+                undefined.add(parts[-1])
+        # defined in driver archives & object files
+        ars = [p for p in (tr / 'build').rglob('*.a') if p.is_file()]
+        for line in run_nm(ars, '-g --defined-only'.split()):
+            parts = line.strip().split()
+            if parts and parts[-1].startswith('_') and len(parts) >= 2 and parts[-2] != 'U':
+                defined.add(parts[-1])
+        for line in run_nm(objs, '-g --defined-only'.split()):
+            parts = line.strip().split()
+            if parts and parts[-1].startswith('_') and len(parts) >= 2 and parts[-2] != 'U':
+                defined.add(parts[-1])
+        todo = undefined - defined - set(weak_fallback_all.keys())
+        # Exclude symbols provided by system kext fileset (prelink resolves those) ONLY if we really want native link? For native link we need them defined or weak.
+        syms = sorted(todo)[:200]
         if not syms:
             break
         print(f'Generating weak fallback for {len(syms)} undefined symbols (attempt {attempt+1})', flush=True)
@@ -372,6 +406,8 @@ def build_real_kernel():
         rc, out = run_step(f'kernel-relink-fb-{attempt}', ['bash', tr / 'scripts/build-xnu-4k-baseline.sh', 'build'],
                            cwd=tr, timeout=3600, extra_env=env, required=False)
     save('weak-fallback-symbols.json', weak_fallback_all)
+    # Save all archive build-report and failure summary
+    save('final-link-rc.txt', str(rc))
     kfile = tr / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf'
     if kfile.is_file():
         shutil.copy2(kfile, artifacts / 'kernel.macho')
