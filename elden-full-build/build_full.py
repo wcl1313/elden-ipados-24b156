@@ -625,8 +625,24 @@ if __name__ == '__main__':
                     raise SystemExit('ELDEN_FD_URL unset')
                 urllib.request.urlretrieve(url, fd)
             shutil.copy2(fd, artifacts / 'SILICIUM_UEFI.fd')
-            rc_p, out_p = run_step('build-payload-fat', ['./unixnu', 'build', 'payload', *args],
+            # LOCAL PATCH 2026-12-29: payload needs data ramdisk only because owner-data mount is on.
+            # Strip CONFIG_XNU_OWNER_DATA_* so bring-up payload builds without a data RAM disk.
+            _cfg = kwork / '.config'
+            if _cfg.is_file():
+                _ct = _cfg.read_text()
+                _ct = re.sub(r'^CONFIG_XNU_OWNER_DATA_MOUNT=.*$\n', '', _ct, flags=re.M)
+                _ct = re.sub(r'^CONFIG_XNU_OWNER_DATA_VOLUME_UUID=.*$\n', '', _ct, flags=re.M)
+                _cfg.write_text(_ct)
+            _pargs = list(args) + ['--kernel', str(kwork / 'kernel/kernel.macho'),
+                                   '--unique-chip-id', os.environ.get('UNIXNU_UNIQUE_CHIP_ID', '0x8e1d2700a1b2c3d4')]
+            rc_p, out_p = run_step('build-payload-fat', ['./unixnu', 'build', 'payload', *_pargs],
                                    cwd=core, timeout=2400, required=False)
+            if rc_p != 0:
+                save('build-payload-fat.tail', out_p[-4000:])
+            for _fn in ('payload/payload.img', 'payload/payload.json'):
+                _pi = kwork / _fn
+                if _pi.is_file():
+                    shutil.copy2(_pi, artifacts / ('fat-' + _pi.name))
             payload_img = kwork / 'payload/payload.img'
             if payload_img.is_file():
                 shutil.copy2(payload_img, artifacts / 'payload.img')
