@@ -534,6 +534,16 @@ if __name__ == '__main__':
     try:
         if mode == 'kernel':
             run_step('unixnu-defconfig', ['./unixnu', 'defconfig', 'elden-ufs_ipados27_display_defconfig', *args], cwd=core, timeout=600, required=True)
+            # PATCH(wcl 2026-12-29): a standalone (non-prelinked) kernel is a native MH_EXECUTE and
+            # must be linked with ld-classic (-threaded_starts_section) so __TEXT,__thread_starts is
+            # emitted; CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y is only for the prelinked MH_FILESET variant.
+            # With chained fixups the native kernel has __thread_starts size 0 and stops in _arm_init
+            # before any kprintf output (see stage-board board.toml, 2026-11-19 note).
+            for _cfg in (core / 'out/elden/ipados-27.2.1-24B156').glob('*/.config'):
+                _ct = _cfg.read_text()
+                if 'CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y' in _ct:
+                    _cfg.write_text(_ct.replace('CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y', 'CONFIG_XNU_KERNEL_CHAINED_FIXUPS=n'))
+                    print('patched', _cfg, '-> CONFIG_XNU_KERNEL_CHAINED_FIXUPS=n', flush=True)
             for _fu in range(4):
                 _rc_u, _ = run_step('unixnu-fetch', ['./unixnu', 'fetch', *args], cwd=core, timeout=3600, required=False)
                 if _rc_u == 0:
